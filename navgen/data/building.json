@@ -1,0 +1,46 @@
+{
+  "name": "Sample College",
+  "scale": 20,
+  "floors": [
+    {"id": 1, "name": "Ground floor", "w": 1000, "h": 600, "image": null},
+    {"id": 2, "name": "First floor", "w": 1000, "h": 600, "image": null}
+  ],
+  "nodes": [
+    {"id":"n1","floor":1,"x":80,"y":300,"kind":"entrance"},
+    {"id":"n2","floor":1,"x":260,"y":300},
+    {"id":"n3","floor":1,"x":440,"y":300},
+    {"id":"n4","floor":1,"x":620,"y":300},
+    {"id":"s1","floor":1,"x":760,"y":300,"kind":"stairs"},
+    {"id":"lf1","floor":1,"x":900,"y":300,"kind":"lift"},
+    {"id":"m1","floor":2,"x":260,"y":300},
+    {"id":"m2","floor":2,"x":440,"y":300},
+    {"id":"m3","floor":2,"x":620,"y":300},
+    {"id":"s2","floor":2,"x":760,"y":300,"kind":"stairs"},
+    {"id":"lf2","floor":2,"x":900,"y":300,"kind":"lift"}
+  ],
+  "edges": [
+    ["n1","n2"],["n2","n3"],["n3","n4"],["n4","s1"],["s1","lf1"],
+    ["m1","m2"],["m2","m3"],["m3","s2"],["s2","lf2"],
+    ["s1","s2",0,50],["lf1","lf2",1,30]
+  ],
+  "places": [
+    {"id":"ENT","name":"Main Entrance","type":"entrance","node":"n1"},
+    {"id":"ADM","name":"Admin Office","type":"admin","node":"n2","rect":[200,130,120,130],"aliases":["accounts","fees"]},
+    {"id":"PRN","name":"Principal's Office","type":"admin","node":"n3","rect":[380,130,120,130]},
+    {"id":"CAN","name":"Canteen","type":"canteen","node":"n3","rect":[380,340,120,130]},
+    {"id":"WC1","name":"Toilets (Ground)","type":"toilet","node":"n4","rect":[570,340,100,130]},
+    {"id":"ST1","name":"Stairs (Ground)","type":"stairs","node":"s1"},
+    {"id":"LF1","name":"Lift (Ground)","type":"lift","node":"lf1"},
+    {"id":"LAB1","name":"Computer Lab 1","type":"lab","node":"m1","rect":[200,130,120,130]},
+    {"id":"LAB2","name":"Physics Lab","type":"lab","node":"m2","rect":[380,130,120,130]},
+    {"id":"HOD","name":"HOD CSE","type":"faculty","node":"m3","rect":[560,130,120,130]},
+    {"id":"A312","name":"Faculty Room A-312","type":"faculty","node":"m3","rect":[560,340,120,130]},
+    {"id":"WC2","name":"Toilets (First)","type":"toilet","node":"m2","rect":[380,340,100,130]},
+    {"id":"ST2","name":"Stairs (First)","type":"stairs","node":"s2"},
+    {"id":"LF2","name":"Lift (First)","type":"lift","node":"lf2"}
+  ],
+  "people": [
+    {"name":"Dr. Sharma","dept":"CSE","role":"Professor","place":"A312"},
+    {"name":"Prof. Rao","dept":"CSE","role":"Head of Department","place":"HOD"}
+  ]
+}
