@@ -4,6 +4,7 @@
 name: Deploy site
 on:
   push: {branches: [main]}
+  pull_request:
   workflow_dispatch:
 permissions: {contents: read, pages: write, id-token: write}
 concurrency: {group: pages, cancel-in-progress: true}
@@ -18,9 +19,12 @@ jobs:
       - run: python navgen/tests/test_build.py
       - run: python navgen/build.py --base "${{ vars.BASE_URL || format('https://{0}.github.io/{1}/', github.repository_owner, github.event.repository.name) }}"
       - uses: actions/configure-pages@v5
+        if: github.event_name != 'pull_request'
       - uses: actions/upload-pages-artifact@v3
+        if: github.event_name != 'pull_request'
         with: {path: navgen/dist}
   deploy:
+    if: github.event_name != 'pull_request'
     needs: build
     runs-on: ubuntu-latest
     environment: {name: github-pages, url: "${{ steps.d.outputs.page_url }}"}

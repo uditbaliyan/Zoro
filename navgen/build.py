@@ -125,7 +125,7 @@ def main():
         f"const V='nav-{ver}',F={json.dumps(['./'] + files)};\n"
         "self.addEventListener('install',e=>e.waitUntil(caches.open(V).then(c=>c.addAll(F)).then(()=>self.skipWaiting())));\n"
         "self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x!==V).map(x=>caches.delete(x)))).then(()=>clients.claim())));\n"
-        "self.addEventListener('fetch',e=>e.respondWith(caches.match(e.request,{ignoreSearch:true}).then(r=>r||fetch(e.request))));\n")
+        "self.addEventListener('fetch',e=>{if(e.request.method!=='GET')return;e.respondWith(caches.match(e.request,{ignoreSearch:true}).then(r=>r||fetch(e.request).catch(()=>e.request.mode==='navigate'?caches.match('./'):Response.error())))});\n")
     print(f"Built {len(places)} places -> dist/   (preview: cd dist && python -m http.server 8000)")
 
 if __name__ == "__main__":
