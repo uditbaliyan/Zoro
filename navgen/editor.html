@@ -1,0 +1,258 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Map editor</title>
+<style>
+:root{color-scheme:dark;--bg:#0c171c;--pan:#13232a;--ln:#27404a;--ink:#e6eff2;--mut:#8ea3aa;--ac:#e8a200;--bad:#ff7b7b;--ok:#4fd49a}
+*{box-sizing:border-box}html,body{height:100%;margin:0}
+body{font:14px/1.45 ui-sans-serif,system-ui,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);display:grid;grid-template:auto 1fr/1fr 330px}
+header{grid-column:1/3;display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:8px 12px;background:var(--pan);border-bottom:1px solid var(--ln)}
+header .sp{flex:1}header b{margin-right:8px;font-size:15px}
+button,select,input,textarea{font:inherit;color:inherit}
+button{background:#1b323b;border:1px solid var(--ln);border-radius:7px;padding:6px 11px;cursor:pointer}
+button:hover{background:#244450}button[aria-pressed=true],.tab[aria-selected=true]{background:var(--ac);border-color:var(--ac);color:#1a1200;font-weight:600}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--ac);outline-offset:1px}
+.bad{color:var(--bad)}.mut{color:var(--mut)}
+#stage{display:flex;flex-direction:column;min-width:0;min-height:0}
+#tabs select{padding:6px 9px;background:#0c171c;border:1px solid var(--ln);border-radius:7px}
+#tabs{display:flex;gap:6px;padding:8px 12px;overflow-x:auto}
+#cv{flex:1;min-height:0;width:100%;background:#0a1317;touch-action:none;user-select:none}
+#hint{padding:6px 12px;color:var(--mut);font-size:12.5px;border-top:1px solid var(--ln)}
+aside{background:var(--pan);border-left:1px solid var(--ln);overflow:auto;padding:4px 14px 20px}
+aside h3{margin:16px 0 6px;font-size:13px;font-weight:650;color:var(--mut)}
+label{display:block;margin:7px 0;color:var(--mut);font-size:12.5px}
+label input,label select,label textarea,aside>section>input,.row select{display:block;width:100%;margin-top:3px;padding:7px 9px;background:#0c171c;border:1px solid var(--ln);border-radius:7px}
+.row{display:flex;gap:6px;align-items:center}.row select{margin:0;flex:1;min-width:0}
+.res button{display:flex;justify-content:space-between;width:100%;margin-top:4px;text-align:left}
+ul{margin:4px 0;padding-left:18px}.ok{color:var(--ok)}
+@media(max-width:820px){body{grid-template:auto 60vh auto/1fr}header{grid-column:1}aside{border-left:0;border-top:1px solid var(--ln)}}
+</style></head><body>
+<header>
+ <b>Map editor</b>
+ <button data-t="v" title="V">Select</button><button data-t="r" title="R">Room</button>
+ <button data-t="n" title="N">Corridor node</button><button data-t="e" title="E">Connect</button>
+ <button data-a="undo" title="Ctrl+Z">Undo</button><button data-a="fit">Fit view</button>
+ <span class="sp"></span>
+ <button data-a="demo">Load demo</button><button data-a="imp">Import</button><button data-a="exp">Export building.json</button><button data-a="clear" class="bad">Clear</button>
+ <input type="file" id="imp" accept=".json" hidden><input type="file" id="img" accept="image/*" hidden>
+</header>
+<div id="stage"><div id="tabs"></div><svg id="cv" role="img" aria-label="Floor canvas"></svg>
+ <div id="hint">R draw a room · N place corridor nodes · E connect them · V select, move, resize · wheel zoom · Space+drag pan · Del remove · arrows nudge · Ctrl+D copy a room</div></div>
+<aside>
+ <section><h3>Search rooms and people</h3><input id="q" type="search" placeholder="Name, alias, type or person"><div class="res" id="res"></div></section>
+ <section id="insp"></section>
+ <section><h3>Test a route</h3>
+  <div class="row"><select id="rf" aria-label="From"></select><select id="rt" aria-label="To"></select></div>
+  <label><input type="checkbox" id="racc" style="display:inline;width:auto;margin:0 6px 0 0">Avoid stairs</label>
+  <button data-a="route">Find route</button> <span id="rout" class="mut"></span></section>
+ <section><h3>Checks</h3><ul id="chk"></ul></section>
+</aside>
+<script>
+const $=s=>document.querySelector(s),svg=$('#cv');
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const KEY='zoro-editor-v2',TYPES=['room','admin','lab','faculty','canteen','toilet','stairs','lift','entrance','other'];
+let siteMode=false,C=[],bi=0,S,cur=1,tool='v',sel=null,hist=[],vb={x:0,y:0,w:1000,h:600},drag=null,from=null,route=null,q='',space=false,lk=null;
+const blank=(n=1)=>({id:'b'+n,name:n>1?'Building '+n:'My building',scale:20,floors:[{id:1,name:'Ground floor',w:1000,h:600,image:null}],nodes:[],edges:[],places:[],people:[]});
+const F=()=>S.floors.find(f=>f.id===cur)||S.floors[0],N=id=>S.nodes.find(n=>n.id===id),P=id=>S.places.find(p=>p.id===id),allP=id=>C.some(b=>b.places.some(p=>p.id===id));
+const sn=v=>Math.round(v/10)*10,save=()=>{try{localStorage.setItem(KEY,JSON.stringify({buildings:C,bi}))}catch(e){}};
+const snap=()=>{hist.push(JSON.stringify([C,bi]));if(hist.length>80)hist.shift()};
+function fix(){C.forEach((b,i)=>{b.id=b.id||'b'+(i+1);b.name=b.name||'Building '+(i+1);b.scale=b.scale||20;b.people=b.people||[];b.edges=b.edges||[];b.floors=b.floors?.length?b.floors:blank().floors;
+  b.places.forEach(p=>{if(p.floor==null){const n=b.nodes.find(n=>n.id===p.node);p.floor=n?n.floor:b.floors[0].id}})});
+ bi=Math.min(bi,C.length-1);S=C[bi];siteMode=siteMode&&C.length>1;if(!S.floors.some(f=>f.id===cur))cur=S.floors[0].id}
+function load(){let j=null;try{j=JSON.parse(localStorage.getItem(KEY)||localStorage.getItem('zoro-editor-v1'))}catch(e){}
+ if(j&&j.buildings?.length){C=j.buildings;bi=j.bi||0}else if(j&&j.nodes)C=[j];else C=[blank()];fix()}
+function undo(){if(hist.length){[C,bi]=JSON.parse(hist.pop());sel=null;route=null;fix();fit();commit()}}
+function applyVB(){svg.setAttribute('viewBox',`${vb.x} ${vb.y} ${vb.w} ${vb.h}`)}
+function fit(){const f=siteMode?ensureSite():F(),m=40;vb={x:-m,y:-m,w:f.w+2*m,h:f.h+2*m};applyVB()}
+const defPos=i=>[60+i*320,120,260,200];
+function ensureSite(){const c=C[0];return c.site=c.site||{w:1000,h:600,scale:5,image:null,pos:{}}}
+const sitePos=id=>ensureSite().pos[id]||defPos(C.findIndex(b=>b.id===id));
+function drawSite(){const st=ensureSite();
+ let s=`<defs><pattern id="g" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0V20" fill="none" stroke="#a9bba4" stroke-width=".6"/></pattern></defs><rect data-k="bg" width="${st.w}" height="${st.h}" fill="#e9f0e6"/>`;
+ if(st.image)s+=`<image href="${esc(st.image)}" width="${st.w}" height="${st.h}" pointer-events="none"/>`;
+ s+=`<rect width="${st.w}" height="${st.h}" fill="url(#g)" pointer-events="none"/>`;
+ C.forEach(b=>{const[x,y,w,h]=sitePos(b.id),on=sel&&sel.t==='b'&&sel.id===b.id;
+  s+=`<g><rect data-k="room" data-id="${esc(b.id)}" x="${x}" y="${y}" width="${w}" height="${h}" rx="8" fill="${on?'#f6c64d':'#d7e4e8'}" stroke="${on?'#b97f00':'#12343b'}" stroke-width="${on?3:2}"/><text x="${x+w/2}" y="${y+h/2+6}" text-anchor="middle" font-size="20" font-weight="600" fill="#10242b" pointer-events="none">${esc(b.name)}</text></g>`;
+  if(on)s+=`<rect data-k="h" data-id="${esc(b.id)}" x="${x+w-9}" y="${y+h-9}" width="18" height="18" rx="4" fill="#e8a200" stroke="#fff" stroke-width="2" style="cursor:nwse-resize"/>`});
+ svg.innerHTML=s}
+function pt(e){const p=new DOMPoint(e.clientX,e.clientY).matrixTransform(svg.getScreenCTM().inverse());return{x:p.x,y:p.y}}
+function link(p){const[x,y,w,h]=p.rect;let b=null,d=1e9;S.nodes.forEach(n=>{if(n.floor!==p.floor)return;
+ const k=Math.hypot(Math.max(x-n.x,0,n.x-x-w),Math.max(y-n.y,0,n.y-y-h));if(k<d){d=k;b=n}});p.node=b?b.id:''}
+const relinkAll=()=>S.places.forEach(p=>{if(p.rect&&!(p.manual&&N(p.node)))link(p)});
+const nid=()=>{let i=1;while(N('n'+i))i++;return'n'+i};
+function addPlace(r){snap();let i=1;while(allP('R'+i))i++;const p={id:'R'+i,name:'Room '+i,type:'room',floor:cur,rect:r,node:''};
+ S.places.push(p);link(p);sel={t:'p',id:p.id};commit()}
+function addEdge(a,b){if(S.edges.some(e=>(e[0]===a&&e[1]===b)||(e[0]===b&&e[1]===a)))return;snap();S.edges.push([a,b]);commit()}
+function del(){if(!sel||siteMode)return;snap();const id=sel.id;
+ if(sel.t==='p'){S.places=S.places.filter(p=>p.id!==id);S.people=S.people.filter(x=>x.place!==id)}
+ else if(sel.t==='n'){S.nodes=S.nodes.filter(n=>n.id!==id);S.edges=S.edges.filter(e=>e[0]!==id&&e[1]!==id);relinkAll()}
+ else S.edges.splice(id,1);sel=null;route=null;commit()}
+
+/* ---------- canvas ---------- */
+function matches(){const s=new Set(),t=q.trim().toLowerCase();if(!t)return s;
+ S.places.forEach(p=>{if([p.name,p.id,p.type,...(p.aliases||[])].join(' ').toLowerCase().includes(t))s.add(p.id)});
+ S.people.forEach(x=>{if([x.name,x.dept,x.role].join(' ').toLowerCase().includes(t)&&P(x.place))s.add(x.place)});return s}
+function draw(){if(siteMode)return drawSite();const f=F(),m=matches(),isP=id=>sel&&sel.t==='p'&&sel.id===id;
+ let s=`<defs><pattern id="g" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M20 0H0V20" fill="none" stroke="#b9c8cd" stroke-width=".6"/></pattern><pattern id="G" width="100" height="100" patternUnits="userSpaceOnUse"><path d="M100 0H0V100" fill="none" stroke="#93a8b0" stroke-width="1"/></pattern></defs>
+ <rect data-k="bg" width="${f.w}" height="${f.h}" fill="#f2f5f4"/>`;
+ if(f.image)s+=`<image href="${esc(f.image)}" width="${f.w}" height="${f.h}" pointer-events="none"/>`;
+ s+=`<rect width="${f.w}" height="${f.h}" fill="url(#g)" pointer-events="none"/><rect width="${f.w}" height="${f.h}" fill="url(#G)" pointer-events="none"/>`;
+ S.edges.forEach((e,i)=>{const a=N(e[0]),b=N(e[1]);if(!a||!b||a.floor!==cur||b.floor!==cur)return;const on=sel&&sel.t==='e'&&sel.id===i;
+  s+=`<line data-k="edge" data-id="${i}" x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="${on?'#e8a200':'#9db3ba'}" stroke-width="${on?16:12}" stroke-linecap="round" opacity=".85"/>`});
+ S.places.forEach(p=>{if(p.floor!==cur||!p.rect)return;const[x,y,w,h]=p.rect,on=isP(p.id),dim=q&&!m.has(p.id);
+  s+=`<g opacity="${dim?.22:1}"><rect data-k="room" data-id="${esc(p.id)}" x="${x}" y="${y}" width="${w}" height="${h}" rx="6" fill="${on?'#f6c64d':'#d7e4e8'}" stroke="${on?'#b97f00':'#12343b'}" stroke-width="${on?3:2}"/>
+  <text x="${x+w/2}" y="${y+h/2+5}" text-anchor="middle" font-size="${Math.min(17,Math.max(9,w/(p.name.length*.62)))}" font-weight="600" fill="#10242b" pointer-events="none">${esc(p.name)}</text></g>`;
+  if(on)s+=`<rect data-k="h" data-id="${esc(p.id)}" x="${x+w-9}" y="${y+h-9}" width="18" height="18" rx="4" fill="#e8a200" stroke="#fff" stroke-width="2" style="cursor:nwse-resize"/>`});
+ if(drag&&drag.m==='draw'&&drag.r[2]>0)s+=`<rect x="${drag.r[0]}" y="${drag.r[1]}" width="${drag.r[2]}" height="${drag.r[3]}" fill="#e8a200" fill-opacity=".25" stroke="#e8a200" stroke-dasharray="6 4" stroke-width="2" pointer-events="none"/>`;
+ if(route){const pts=route.p.map(N).filter(n=>n.floor===cur);if(pts.length>1)s+=`<polyline points="${pts.map(n=>n.x+','+n.y).join(' ')}" fill="none" stroke="#1d6fdc" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" opacity=".85" pointer-events="none"/>`}
+ S.nodes.forEach(n=>{if(n.floor!==cur)return;const on=(sel&&sel.t==='n'&&sel.id===n.id)||from===n.id,c={entrance:'#2fb67c',stairs:'#d6336c',lift:'#8e5bd6'}[n.kind]||'#12343b';
+  s+=`<circle data-k="node" data-id="${n.id}" cx="${n.x}" cy="${n.y}" r="${on?13:9}" fill="${c}" stroke="${on?'#e8a200':'#fff'}" stroke-width="3"/>`;
+  if(n.kind)s+=`<text x="${n.x}" y="${n.y-15}" text-anchor="middle" font-size="12" fill="#10242b" pointer-events="none">${n.kind}</text>`});
+ svg.innerHTML=s}
+
+svg.onwheel=e=>{e.preventDefault();const p=pt(e),k=e.deltaY>0?1.12:1/1.12;vb.x=p.x-(p.x-vb.x)*k;vb.y=p.y-(p.y-vb.y)*k;vb.w*=k;vb.h*=k;applyVB()};
+svg.onpointerdown=e=>{const t=e.target,k=t.dataset.k,id=t.dataset.id,p=pt(e);svg.setPointerCapture(e.pointerId);
+ if(e.button===1||space||((tool==='v'||siteMode)&&(!k||k==='bg'))){drag={m:'pan',sx:e.clientX,sy:e.clientY,vx:vb.x,vy:vb.y,s:svg.getScreenCTM().a,moved:false};return}
+ if(siteMode){if(k==='room'){sel={t:'b',id};drag={m:'sm',id,px:p.x,py:p.y,r:[...sitePos(id)]}}else if(k==='h'){sel={t:'b',id};drag={m:'ss',id}}insp();draw();return}
+ if(tool==='r'){drag={m:'draw',x:sn(p.x),y:sn(p.y),r:[sn(p.x),sn(p.y),0,0]};return}
+ if(tool==='n'){if(k==='node')sel={t:'n',id};else{snap();const n={id:nid(),floor:cur,x:sn(p.x),y:sn(p.y)};S.nodes.push(n);sel={t:'n',id:n.id};relinkAll()}commit();return}
+ if(tool==='e'){if(k==='node'){if(from&&from!==id)addEdge(from,id);from=id}else from=null;draw();return}
+ if(k==='room'){sel={t:'p',id};drag={m:'move',id,px:p.x,py:p.y,r:[...P(id).rect]}}
+ else if(k==='h')drag={m:'size',id};
+ else if(k==='node'){const n=N(id);sel={t:'n',id};drag={m:'nmove',id,px:p.x,py:p.y,x:n.x,y:n.y}}
+ else if(k==='edge')sel={t:'e',id:+id};
+ insp();draw()};
+svg.onpointermove=e=>{if(!drag)return;const p=pt(e);
+ if(drag.m==='pan'){const dx=e.clientX-drag.sx,dy=e.clientY-drag.sy;if(Math.abs(dx)+Math.abs(dy)>3)drag.moved=true;vb.x=drag.vx-dx/drag.s;vb.y=drag.vy-dy/drag.s;applyVB();return}
+ if(drag.m==='draw')drag.r=[Math.min(drag.x,sn(p.x)),Math.min(drag.y,sn(p.y)),Math.abs(sn(p.x)-drag.x),Math.abs(sn(p.y)-drag.y)];
+ else if(drag.m==='sm'||drag.m==='ss'){if(!drag.sn){snap();drag.sn=1}const o=ensureSite().pos,r=sitePos(drag.id);
+  o[drag.id]=drag.m==='sm'?[sn(drag.r[0]+p.x-drag.px),sn(drag.r[1]+p.y-drag.py),drag.r[2],drag.r[3]]:[r[0],r[1],Math.max(40,sn(p.x)-r[0]),Math.max(40,sn(p.y)-r[1])]}
+ else{if(!drag.sn){snap();drag.sn=1}const o=drag.m==='nmove'?N(drag.id):P(drag.id);
+  if(drag.m==='move')o.rect=[sn(drag.r[0]+p.x-drag.px),sn(drag.r[1]+p.y-drag.py),drag.r[2],drag.r[3]];
+  if(drag.m==='size')o.rect=[o.rect[0],o.rect[1],Math.max(20,sn(p.x)-o.rect[0]),Math.max(20,sn(p.y)-o.rect[1])];
+  if(drag.m==='nmove'){o.x=sn(drag.x+p.x-drag.px);o.y=sn(drag.y+p.y-drag.py)}}
+ draw()};
+svg.onpointerup=svg.onpointercancel=()=>{const d=drag;drag=null;if(!d)return;
+ if(d.m==='pan'){if(!d.moved&&sel){sel=null;insp();draw()}return}
+ if(d.m==='draw'){if(d.r[2]>=20&&d.r[3]>=20)addPlace(d.r);else draw();return}
+ if(d.m==='sm'||d.m==='ss'){commit();return}if(d.m==='nmove')relinkAll();else{const p=P(d.id);if(p&&!p.manual)link(p)}
+ commit()};
+
+/* ---------- sidebar ---------- */
+const fld=(l,f,v,t='text')=>`<label>${l}<input data-f="${f}" type="${t}" value="${esc(v)}"></label>`;
+const selx=(l,f,o,v)=>`<label>${l}<select data-f="${f}">${o.map(([a,b])=>`<option value="${esc(a)}"${a===v?' selected':''}>${esc(b)}</option>`).join('')}</select></label>`;
+function insp(){lk=null;const a=$('#insp');let h='';
+ if(siteMode){const st=ensureSite(),b=sel&&sel.t==='b'?C.find(x=>x.id===sel.id):null;
+  a.innerHTML=`<h3>Campus site</h3><p class="mut">Drag each building to where it stands and resize it with the corner handle. The walk between two buildings is measured from the gap between them.</p>${fld('Pixels per metre','sscale',st.scale,'number')}<p><button data-a="img">${st.image?'Replace':'Load'} site image</button> ${st.image?'<button data-a="rmimg">Remove</button>':''}</p>${b?`<p>Selected: <b>${esc(b.name)}</b></p>`:''}`;return}
+ if(sel&&sel.t==='p'&&P(sel.id)){const p=P(sel.id),ppl=S.people.filter(x=>x.place===p.id).map(x=>[x.name,x.dept,x.role].join(' | ')).join('\n');
+  h=`<h3>Room</h3>${fld('Name','name',p.name)}${fld('ID (used in the QR link)','id',p.id)}${selx('Type','type',TYPES.map(t=>[t,t]),p.type)}${fld('Aliases, comma separated','aliases',(p.aliases||[]).join(', '))}
+  ${selx('Door node','node',[['','Auto (nearest)'],...S.nodes.filter(n=>n.floor===p.floor).map(n=>[n.id,n.id+(n.kind?' ('+n.kind+')':'')])],p.manual?p.node:'')}
+  <label>People: name | dept | role, one per line<textarea data-f="people" rows="3">${esc(ppl)}</textarea></label>
+  <p class="mut">Door node: <b>${esc(p.node||'none, add a corridor node nearby')}</b></p><button data-a="del" class="bad">Delete room</button>`}
+ else if(sel&&sel.t==='n'&&N(sel.id)){const n=N(sel.id),o=(n.kind==='stairs'||n.kind==='lift')?S.nodes.filter(m=>m.floor!==n.floor&&m.kind===n.kind):[];
+  h=`<h3>Corridor node ${esc(n.id)}</h3>${selx('Kind','kind',[['','Corridor'],['entrance','Entrance'],['stairs','Stairs'],['lift','Lift']],n.kind||'')}
+  ${o.map(m=>`<button data-a="xl" data-id="${m.id}">Link to ${m.id} on ${esc(S.floors.find(f=>f.id===m.floor).name)}</button> `).join('')}
+  <p><button data-a="del" class="bad">Delete node</button></p>`}
+ else if(sel&&sel.t==='e')h=`<h3>Corridor segment</h3><button data-a="del" class="bad">Delete segment</button>`;
+ else{const f=F();h=`<h3>Building and floor</h3>${fld('Building name','bname',S.name)}${fld('Pixels per metre','scale',S.scale,'number')}${fld('Floor name','fname',f.name)}
+  <div class="row">${fld('Width','w',f.w,'number')}${fld('Height','h',f.h,'number')}</div>
+  <p><button data-a="img">${f.image?'Replace':'Load'} floor plan image</button> ${f.image?'<button data-a="rmimg">Remove</button>':''}</p>
+  ${C.length>1?fld('Campus name (shared)','campus',C[0].campus||'Campus')+'<button data-a="delb" class="bad">Delete this building</button> ':''}${S.floors.length>1?'<button data-a="delfloor" class="bad">Delete this floor</button>':''}<p class="mut">Blank grid is the default canvas, so you can test without any image.</p>`}
+ a.innerHTML=h}
+function ed(e,fin){const f=e.target.dataset.f;if(!f)return;const v=e.target.value,live=['name','aliases','people','bname','fname','scale','campus'].includes(f);if(!live&&!fin)return;
+ const p=sel&&sel.t==='p'?P(sel.id):null,n=sel&&sel.t==='n'?N(sel.id):null,key=f+(sel?sel.id:'');if(key!==lk){snap();lk=key}
+ if(p){if(f==='name')p.name=v;else if(f==='type')p.type=v;else if(f==='aliases')p.aliases=v.split(',').map(s=>s.trim()).filter(Boolean);
+  else if(f==='node'){p.manual=!!v;if(v)p.node=v;else link(p)}
+  else if(f==='id'){if(/^[\w-]+$/.test(v)&&!allP(v)){S.people.forEach(x=>{if(x.place===p.id)x.place=v});p.id=v;sel.id=v}}
+  else if(f==='people')S.people=S.people.filter(x=>x.place!==p.id).concat(v.split('\n').map(l=>l.split('|').map(s=>s.trim())).filter(a=>a[0]).map(a=>({name:a[0],dept:a[1]||'',role:a[2]||'',place:p.id})))}
+ else if(n&&f==='kind'){if(v)n.kind=v;else delete n.kind}
+ else if(f==='sscale')ensureSite().scale=+v||5;else if(f==='campus')C[0].campus=v;else if(f==='bname')S.name=v;else if(f==='scale')S.scale=+v||20;else if(f==='fname')F().name=v;
+ else if(f==='w'||f==='h'){F()[f]=Math.max(200,+v||F()[f]);fit()}
+ if(live){save();draw();lists();tabs()}else commit()}
+$('#insp').oninput=e=>ed(e,false);$('#insp').onchange=e=>ed(e,true);
+$('#q').oninput=e=>{q=e.target.value;draw();lists()};
+$('#tabs').onchange=e=>{if(e.target.id==='bsel'){siteMode=false;bi=+e.target.value;S=C[bi];cur=S.floors[0].id;sel=null;route=null;fit();commit()}};
+
+function tabs(){$('#tabs').innerHTML=`<select id="bsel" aria-label="Building">${C.map((b,i)=>`<option value="${i}"${i===bi?' selected':''}>${esc(b.name)}</option>`).join('')}</select><button data-a="addb">+ Building</button>`+S.floors.map(f=>`<button class="tab" aria-selected="${f.id===cur&&!siteMode}" data-fl="${f.id}">${esc(f.name)}</button>`).join('')+'<button class="tab" data-a="addfloor">+ Floor</button>'+(C.length>1?`<button class="tab" data-a="site" aria-selected="${siteMode}">Campus site</button>`:'')}
+function chk(){const e=[],ids=new Set();S.places.forEach(p=>{if(ids.has(p.id))e.push('Duplicate room ID '+p.id);ids.add(p.id);if(C.some((b,i)=>i!==bi&&b.places.some(x=>x.id===p.id)))e.push('ID '+p.id+' is also used in another building');if(!p.node)e.push(`“${p.name}” has no door node`)});
+ S.people.forEach(x=>{if(!P(x.place))e.push(x.name+' points to a missing room')});
+ if(S.nodes.length){const adj={};S.nodes.forEach(n=>adj[n.id]=[]);S.edges.forEach(([a,b])=>{if(adj[a]&&adj[b]){adj[a].push(b);adj[b].push(a)}});
+  const seen=new Set([S.nodes[0].id]),st=[S.nodes[0].id];while(st.length)for(const v of adj[st.pop()])if(!seen.has(v)){seen.add(v);st.push(v)}
+  if(seen.size!==S.nodes.length)e.push(`${S.nodes.length-seen.size} corridor node(s) are not connected to the rest`)}
+ if(C.length>1)C.forEach(b=>{if(!b.nodes.some(n=>n.kind==='entrance'))e.push(`“${b.name}” has no Entrance node (routes between buildings need one)`)});
+ return e}
+function lists(){const m=[...matches()].slice(0,8);
+ $('#res').innerHTML=q.trim()?(m.map(id=>{const p=P(id);return`<button data-a="goto" data-id="${esc(id)}"><span>${esc(p.name)}</span><span class="mut">${esc(S.floors.find(f=>f.id===p.floor)?.name||'')}</span></button>`}).join('')||'<p class="mut">No match.</p>'):`<p class="mut">${S.places.length} rooms, ${S.people.length} people.</p>`;
+ const o='<option value="">Choose a room</option>'+S.places.map(p=>`<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('');
+ ['#rf','#rt'].forEach(s=>{const v=$(s).value;$(s).innerHTML=o;$(s).value=v});
+ const e=chk();$('#chk').innerHTML=e.length?e.map(x=>`<li class="bad">${esc(x)}</li>`).join(''):'<li class="ok" style="list-style:none;margin-left:-18px">All good. Safe to export.</li>'}
+function commit(){save();draw();tabs();insp();lists()}
+
+/* ---------- routing ---------- */
+function dj(a,b,acc){const adj={};S.nodes.forEach(n=>adj[n.id]=[]);
+ S.edges.forEach(([x,y,c=1,w])=>{const A=N(x),B=N(y);if(!A||!B)return;w=w??Math.hypot(A.x-B.x,A.y-B.y);adj[x].push({to:y,w,c});adj[y].push({to:x,w,c})});
+ const d={[a]:0},pv={},Q=new Set([a]);
+ while(Q.size){let u;for(const k of Q)if(u===undefined||d[k]<d[u])u=k;Q.delete(u);if(u===b)break;
+  for(const e of adj[u]){if(acc&&!e.c)continue;const t=d[u]+e.w;if(d[e.to]===undefined||t<d[e.to]){d[e.to]=t;pv[e.to]=u;Q.add(e.to)}}}
+ if(d[b]===undefined)return null;const p=[b];while(p[0]!==a)p.unshift(pv[p[0]]);return{p,len:d[b]}}
+function runRoute(){const a=P($('#rf').value),b=P($('#rt').value),o=$('#rout');route=null;
+ if(!a||!b||!a.node||!b.node)o.textContent='Pick two rooms that have a door node.';
+ else{const r=dj(a.node,b.node,$('#racc').checked);
+  if(!r)o.textContent='No route. Look for gaps in the corridors.';
+  else{route=r;const m=r.len/S.scale;o.textContent=`About ${Math.round(m)} m, ${Math.max(1,Math.round(m/1.2/60))} min`;const n0=N(r.p[0]);if(n0.floor!==cur){cur=n0.floor;fit();tabs()}}}
+ draw()}
+
+/* ---------- data in and out ---------- */
+function exportData(){const strip=({site,campus,...b})=>b;return C.length>1?{name:C[0].campus||'Campus',site:C[0].site,buildings:C.map(strip)}:strip(C[0])}
+function demo(){snap();const D=blank();D.name='Main Block';D.campus='Sample College';D.floors.push({id:2,name:'First floor',w:1000,h:600,image:null});
+ const nn=(f,id,x,kind)=>D.nodes.push({id,floor:f,x,y:300,...(kind?{kind}:{})});
+ [['n1',80,'entrance'],['n2',260],['n3',440],['n4',620],['n5',760,'stairs'],['n6',900,'lift']].forEach(a=>nn(1,...a));
+ [['m1',260],['m2',440],['m3',620],['m4',760,'stairs'],['m5',900,'lift']].forEach(a=>nn(2,...a));
+ D.edges=[['n1','n2'],['n2','n3'],['n3','n4'],['n4','n5'],['n5','n6'],['m1','m2'],['m2','m3'],['m3','m4'],['m4','m5'],['n5','m4',0,50],['n6','m5',1,30]];
+ [[1,'ADM','Admin Office','admin',[200,130,120,130],['accounts','fees']],[1,'PRN',"Principal's Office",'admin',[380,130,120,130]],[1,'CAN','Canteen','canteen',[380,340,120,130]],[1,'WC1','Toilets (Ground)','toilet',[570,340,100,130]],
+  [2,'LAB1','Computer Lab 1','lab',[200,130,120,130]],[2,'LAB2','Physics Lab','lab',[380,130,120,130]],[2,'A312','Faculty Room A-312','faculty',[560,340,120,130]]]
+  .forEach(([floor,id,name,type,rect,aliases])=>D.places.push({id,name,type,floor,rect,aliases,node:''}));
+ D.people=[{name:'Dr. Sharma',dept:'CSE',role:'Professor',place:'A312'}];
+ const E=blank(2);E.name='Library';E.nodes=[{id:'n1',floor:1,x:200,y:300,kind:'entrance'},{id:'n2',floor:1,x:600,y:300}];E.edges=[['n1','n2']];
+ E.places=[{id:'LIB',name:'Reading Hall',type:'room',floor:1,rect:[460,130,200,130],aliases:['books'],node:''},{id:'LIBE',name:'Library Entrance',type:'entrance',floor:1,node:'n1',manual:true}];
+ D.site={w:1000,h:600,scale:5,image:null,pos:{b1:[60,120,300,220],b2:[520,160,260,200]}};siteMode=false;C=[D,E];bi=0;cur=1;sel=null;route=null;[E,D].forEach(b=>{S=b;relinkAll()});fit();commit()}
+function setTool(t){tool=t;from=null;document.querySelectorAll('[data-t]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.t===t));
+ svg.style.cursor={v:'default',r:'crosshair',n:'copy',e:'alias'}[t];draw()}
+function pick(id){const p=P(id);cur=p.floor;sel={t:'p',id};const[x,y,w,h]=p.rect;vb.x=x+w/2-vb.w/2;vb.y=y+h/2-vb.h/2;applyVB();commit()}
+document.addEventListener('click',e=>{const fl=e.target.dataset.fl;if(fl){siteMode=false;cur=+fl;sel=null;fit();commit();return}
+ const b=e.target.closest('[data-a],[data-t]');if(!b)return;if(b.dataset.t)return setTool(b.dataset.t);
+ const a=b.dataset.a,id=b.dataset.id;
+ if(a==='undo')undo();else if(a==='fit')fit();else if(a==='demo')demo();else if(a==='del')del();else if(a==='route')runRoute();
+ else if(a==='goto')pick(id);else if(a==='imp')$('#imp').click();else if(a==='img')$('#img').click();
+ else if(a==='exp'){const l=document.createElement('a');l.href=URL.createObjectURL(new Blob([JSON.stringify(exportData(),null,1)],{type:'application/json'}));l.download='building.json';l.click()}
+ else if(a==='clear'){if(confirm('Remove everything from this editor?')){snap();siteMode=false;C=[blank()];bi=0;S=C[0];cur=1;sel=null;route=null;fit();commit()}}
+ else if(a==='addfloor'){snap();const i=Math.max(...S.floors.map(f=>f.id))+1;S.floors.push({id:i,name:'Floor '+i,w:1000,h:600,image:null});cur=i;sel=null;fit();commit()}
+ else if(a==='delfloor'&&confirm('Delete this floor with all its rooms and nodes?')){snap();const gone=new Set(S.nodes.filter(n=>n.floor===cur).map(n=>n.id));
+  S.floors=S.floors.filter(f=>f.id!==cur);S.nodes=S.nodes.filter(n=>!gone.has(n.id));S.edges=S.edges.filter(x=>!gone.has(x[0])&&!gone.has(x[1]));
+  S.places=S.places.filter(p=>p.floor!==cur);cur=S.floors[0].id;fix();fit();commit()}
+ else if(a==='addb'){snap();let n=1;while(C.some(b=>b.id==='b'+n))n++;C.push(blank(n));bi=C.length-1;S=C[bi];cur=1;sel=null;route=null;fit();commit()}
+ else if(a==='delb'&&confirm('Delete this whole building?')){snap();const keep={campus:C[0].campus,site:C[0].site};C.splice(bi,1);bi=0;S=C[0];Object.assign(S,keep);siteMode=false;cur=S.floors[0].id;sel=null;route=null;fit();commit()}
+ else if(a==='site'){siteMode=!siteMode;sel=null;fit();commit()}
+ else if(a==='rmimg'){snap();(siteMode?ensureSite():F()).image=null;commit()}
+ else if(a==='xl'&&sel){const A=N(sel.id),st=A.kind==='lift';snap();S.edges.push([A.id,id,st?1:0,st?30:50]);commit()}});
+$('#imp').onchange=e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const r=new FileReader();
+ r.onload=()=>{try{const j=JSON.parse(r.result),bs=j.buildings||[j];if(!bs.length||bs.some(b=>!b.floors||!b.nodes||!b.places))throw 0;snap();siteMode=false;C=bs;if(j.site)bs[0].site=j.site;if(j.buildings&&j.name)bs[0].campus=j.name;bi=0;cur=bs[0].floors[0].id;sel=null;route=null;fix();fit();commit()}catch(x){alert('That file is not a valid building.json.')}};r.readAsText(f)};
+$('#img').onchange=e=>{const f=e.target.files[0];e.target.value='';if(!f)return;const r=new FileReader();
+ r.onload=()=>{const im=new Image();im.onload=()=>{snap();const fl=siteMode?ensureSite():F();fl.image=r.result;fl.w=im.naturalWidth;fl.h=im.naturalHeight;fit();commit()};im.src=r.result};r.readAsDataURL(f)};
+let lastNudge=0;
+addEventListener('keydown',e=>{if(/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;const k=e.key.toLowerCase();
+ if(e.code==='Space'){space=true;e.preventDefault()}
+ if((e.ctrlKey||e.metaKey)&&k==='z'){e.preventDefault();undo();return}
+ if((e.ctrlKey||e.metaKey)&&k==='d'&&sel&&sel.t==='p'&&!siteMode){e.preventDefault();snap();const o=P(sel.id),c=JSON.parse(JSON.stringify(o));let i=1;while(allP('R'+i))i++;
+  c.id='R'+i;c.name=o.name+' copy';c.rect=[o.rect[0]+20,o.rect[1]+20,o.rect[2],o.rect[3]];S.places.push(c);if(!c.manual)link(c);sel={t:'p',id:c.id};commit();return}
+ const ar={arrowleft:[-10,0],arrowright:[10,0],arrowup:[0,-10],arrowdown:[0,10]}[k];
+ if(ar&&sel&&!siteMode&&(sel.t==='p'||sel.t==='n')){e.preventDefault();if(Date.now()-lastNudge>800)snap();lastNudge=Date.now();
+  if(sel.t==='p'){const o=P(sel.id);o.rect=[o.rect[0]+ar[0],o.rect[1]+ar[1],o.rect[2],o.rect[3]];if(!o.manual)link(o)}else{const o=N(sel.id);o.x+=ar[0];o.y+=ar[1];relinkAll()}
+  save();draw();return}
+ if('vrne'.includes(k)&&k.length===1&&!e.ctrlKey&&!e.metaKey)setTool(k);
+ if(k==='delete'||k==='backspace'){e.preventDefault();del()}
+ if(k==='escape'){from=null;sel=null;insp();draw()}});
+addEventListener('keyup',e=>{if(e.code==='Space')space=false});
+
+load();fit();setTool('v');commit();
+</script></body></html>

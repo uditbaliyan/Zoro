@@ -1,122 +1,223 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Campus Navigator</title><link rel="manifest" href="manifest.json"><meta name="theme-color" content="#12343b">
+<title>Campus Navigator</title><link rel="manifest" href="manifest.json"><link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="apple-touch-icon.png"><meta name="theme-color" content="#12343b">
 <style>
-:root{--bg:#eef2f4;--ink:#10242b;--card:#fff;--sign:#12343b;--route:#e8a200;--here:#1d6fdc;--mut:#5a6d74;--line:#d3dde1;--room:#dbe6ea}
-@media(prefers-color-scheme:dark){:root{--bg:#0d1a1e;--ink:#e6eff2;--card:#16282e;--sign:#0a2328;--route:#ffc533;--here:#5aa2ff;--mut:#93a8af;--line:#27404a;--room:#21383f}}
-*{box-sizing:border-box}html,body{margin:0}
-body{font:16px/1.4 ui-sans-serif,system-ui,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink);padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
-header{background:var(--sign);color:#fff;padding:12px 14px 14px}
-h1{font-size:1.05rem;margin:0 0 8px;font-weight:650;letter-spacing:.01em}
-.here{font-size:.9rem;opacity:.9;margin-bottom:8px}.here b{color:var(--route)}
-.row{display:flex;gap:8px}
-input[type=search],select{flex:1;min-width:0;font:inherit;padding:11px 12px;border-radius:8px;border:2px solid transparent;background:#fff;color:#10242b}
-input:focus,select:focus,button:focus-visible,.res:focus-visible{outline:3px solid var(--route);outline-offset:1px}
-.chips{display:flex;gap:6px;overflow-x:auto;padding:10px 14px 2px;scrollbar-width:none}
-.chip{flex:none;font:inherit;font-size:.9rem;padding:6px 13px;border-radius:99px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+:root{--bg:#eef2f4;--ink:#10242b;--card:#fff;--sign:#12343b;--route:#e8a200;--here:#1d6fdc;--dst:#d6336c;--mut:#5a6d74;--line:#d3dde1;--room:#dbe6ea;--map:#f4f7f8}
+@media(prefers-color-scheme:dark){:root{--bg:#0d1a1e;--ink:#e6eff2;--card:#16282e;--sign:#0a2328;--route:#ffc533;--here:#5aa2ff;--dst:#ff6b9a;--mut:#93a8af;--line:#27404a;--room:#21383f;--map:#10222a}}
+*{box-sizing:border-box}html,body{height:100%;margin:0;overflow:hidden}
+body{font:16px/1.4 ui-sans-serif,system-ui,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+#app{position:fixed;inset:0;display:flex;flex-direction:column}
+#top{background:var(--sign);color:#fff;padding:calc(10px + env(safe-area-inset-top)) 14px 10px;font-weight:650}
+#body{flex:1;min-height:0;display:flex;flex-direction:column}
+#mapwrap{position:relative;flex:1;min-height:0}
+#cv{width:100%;height:100%;display:block;background:var(--map);touch-action:none;user-select:none}
+#fl{position:absolute;top:10px;left:10px;right:64px;display:flex;gap:6px;flex-wrap:wrap}
+#fl .tab{flex:none}
+#zm{position:absolute;top:10px;right:10px;display:flex;flex-direction:column;gap:6px}
+button{font:inherit;color:inherit;cursor:pointer}
+.tab,.zb{padding:7px 13px;border-radius:9px;border:1.5px solid var(--line);background:var(--card);box-shadow:0 1px 4px rgba(0,0,0,.15)}
+.zb{width:40px;height:40px;padding:0;font-size:20px}
+.tab[aria-selected=true]{background:var(--sign);color:#fff;border-color:var(--sign)}
+#sheet{background:var(--card);border-top:1px solid var(--line);border-radius:16px 16px 0 0;max-height:48dvh;overflow:auto;padding:12px 14px calc(14px + env(safe-area-inset-bottom));box-shadow:0 -6px 20px rgba(0,0,0,.14)}
+.row{display:flex;gap:8px;margin-bottom:8px}
+input[type=search],select{flex:1;min-width:0;font:inherit;padding:11px 12px;border-radius:9px;border:1.5px solid var(--line);background:var(--bg);color:var(--ink)}
+input:focus,select:focus,button:focus-visible{outline:3px solid var(--route);outline-offset:1px}
+.chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:8px;scrollbar-width:none}
+.chip{flex:none;font-size:.9rem;padding:6px 13px;border-radius:99px;border:1.5px solid var(--line);background:var(--card)}
 .chip[aria-pressed=true]{background:var(--sign);color:#fff;border-color:var(--sign)}
-#res{margin:8px 14px 0;background:var(--card);border-radius:10px;border:1px solid var(--line);overflow:hidden}
-#res:empty{display:none}
-.res{display:flex;justify-content:space-between;gap:10px;width:100%;padding:11px 13px;border:0;border-bottom:1px solid var(--line);background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
-.res:last-child{border:0}.res small{color:var(--mut);white-space:nowrap}
-.opt{margin:10px 14px 0;font-size:.9rem;color:var(--mut)}
-main{padding:10px 14px 24px}
-.tabs{display:flex;gap:6px;margin-bottom:8px}
-.tab{font:inherit;padding:7px 14px;border-radius:8px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
-.tab[aria-selected=true]{border-color:var(--sign);background:var(--sign);color:#fff}
-svg{width:100%;height:auto;background:var(--card);border-radius:12px;border:1px solid var(--line);display:block;touch-action:manipulation}
+.res{display:flex;justify-content:space-between;gap:10px;width:100%;padding:11px 4px;border:0;border-bottom:1px solid var(--line);background:none;text-align:left}
+.res small,.mut{color:var(--mut)}.res small{white-space:nowrap}mark{background:var(--route);color:#1a1200;border-radius:3px}
+.card{display:flex;justify-content:space-between;gap:10px;align-items:flex-start;margin-top:4px}
+.card b{font-size:1.1rem}.card small{display:block;color:var(--mut)}
+.btn{padding:8px 14px;border-radius:9px;border:1.5px solid var(--line);background:var(--card);margin:8px 6px 0 0}
+.btn.p{background:var(--sign);color:#fff;border-color:var(--sign)}
+.ppl{margin:6px 0 0;padding:0;list-style:none;color:var(--mut);font-size:.92rem}.ppl b{color:var(--ink)}
+.sum{font-weight:650;margin:12px 0 8px}
+#steps{margin:0;padding:0;list-style:none}
+#steps li{border-left:6px solid var(--route);background:var(--bg);border-radius:8px;padding:9px 12px;margin-bottom:6px}
+#steps li.sw{border-left-color:var(--here)}
 .cor{stroke:var(--line);stroke-width:46;stroke-linecap:round;fill:none}
 .room{fill:var(--room);stroke:var(--sign);stroke-width:2;cursor:pointer}
-.room.sel{fill:var(--route);fill-opacity:.35}
-svg text{font:600 17px ui-sans-serif,system-ui,sans-serif;fill:var(--ink);text-anchor:middle;pointer-events:none}
-.path{fill:none;stroke:var(--route);stroke-width:10;stroke-linecap:round;stroke-linejoin:round}
-.you{fill:var(--here);stroke:#fff;stroke-width:4}.dst{fill:#d6336c;stroke:#fff;stroke-width:4}
-#steps{margin:14px 0 0;padding:0;list-style:none}
-#steps li{background:var(--card);border:1px solid var(--line);border-left:6px solid var(--route);border-radius:8px;padding:10px 12px;margin-bottom:6px}
-#steps li.sw{border-left-color:var(--here)}
-.sum{font-weight:650;margin-top:12px}.empty{color:var(--mut);margin-top:12px}
+.room.sel{fill:var(--route);fill-opacity:.4}.room.me{fill:var(--here);fill-opacity:.25}
+.room:focus-visible,.pin:focus-visible{outline:none;stroke:var(--route);stroke-width:5}
+.pin{fill:var(--card);stroke:var(--sign);stroke-width:3;cursor:pointer}
+#cv text{font-family:ui-sans-serif,system-ui,sans-serif;font-weight:600;fill:var(--ink);text-anchor:middle;pointer-events:none}
+.path{fill:none;stroke:var(--route);stroke-width:10;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:1;animation:dr .9s ease-out forwards}
+@keyframes dr{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+@media(prefers-reduced-motion:reduce){.path{animation:none;stroke-dasharray:none}}
+[hidden]{display:none!important}
+#cam{position:fixed;inset:0;z-index:9;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;color:#fff}
+#vid{width:100%;max-height:75dvh;object-fit:cover}
+.door{stroke:var(--route);stroke-width:6;stroke-dasharray:2 11;stroke-linecap:round}
+.you{fill:var(--here);stroke:#fff;stroke-width:4}.dst{fill:var(--dst);stroke:#fff;stroke-width:4}
+@media(min-width:820px){#body{flex-direction:row-reverse}#sheet{width:390px;max-height:none;border-radius:0;border-top:0;border-right:1px solid var(--line);box-shadow:none}}
 </style></head><body>
-<header>
- <h1 id="title">Campus Navigator</h1>
- <div class="here" id="here"></div>
- <div class="row"><select id="from" aria-label="I am at"></select></div>
- <div class="row" style="margin-top:8px"><input id="q" type="search" placeholder="Room, lab or faculty name" aria-label="Where to"></div>
-</header>
-<div class="chips" id="chips"></div>
-<div id="res"></div>
-<label class="opt"><input type="checkbox" id="acc"> Avoid stairs</label>
-<main>
- <div class="tabs" id="tabs" role="tablist"></div>
- <div id="map"></div>
- <div id="out"><p class="empty">Scan a door QR or pick where you are, then search where to go.</p></div>
-</main>
+<div id="app">
+ <div id="top"><span id="title">Campus Navigator</span></div>
+ <div id="body">
+  <div id="mapwrap"><svg id="cv" role="img" aria-label="Map"></svg>
+   <div id="fl" role="tablist"></div>
+   <div id="zm"><button class="zb" data-a="zin" aria-label="Zoom in">+</button><button class="zb" data-a="zout" aria-label="Zoom out">−</button><button class="zb" data-a="fit" aria-label="Fit map">⌖</button></div></div>
+  <section id="sheet"><div id="plan">
+   <div class="row"><select id="from" aria-label="I am at"></select><button class="btn" id="scan" data-a="scan" style="margin:0" hidden>Scan QR</button></div>
+   <div class="row"><input id="q" type="search" placeholder="Where to? Room, lab or person" aria-label="Where to"></div>
+   <div class="chips" id="chips"></div>
+   <div id="res"></div>
+   <label class="mut" style="display:block;margin:2px 0 6px"><input type="checkbox" id="acc"> Avoid stairs</label></div>
+   <div id="out" aria-live="polite"></div>
+  </section>
+ </div>
+</div>
+<div id="cam" hidden><video id="vid" playsinline muted></video><div>Point the camera at a door QR code</div><button class="btn p" data-a="stopcam">Cancel</button></div>
 <script>
-let B,from=null,to=null,R=null,floor=1,type=null;
-const $=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+let C,B,PL={},ALL=[],L=null,leg=0,gk='',editing=false,bad=null,from=null,to=null,R=null,floor=1,type=null,vb={x:0,y:0,w:1000,h:600};
+const $=s=>document.querySelector(s),cv=$('#cv'),esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const fname=(id,b=B)=>b.floors.find(f=>f.id===id).name,pf=p=>p.b.N[p.node].floor;
 if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
-fetch('building.json').then(r=>r.json()).then(d=>{B=d;init()}).catch(()=>$('#out').innerHTML='<p class="empty">Could not load map data.</p>');
+fetch('building.json').then(r=>r.json()).then(d=>{C=d.buildings?d:{name:d.name,buildings:[d]};init()}).catch(()=>$('#out').innerHTML='<p class="mut">Could not load map data.</p>');
 
 function init(){
- $('#title').textContent=B.name;document.title=B.name;
- B.N={};B.nodes.forEach(n=>B.N[n.id]=n);B.P={};B.places.forEach(p=>B.P[p.id]=p);
- B.adj={};B.nodes.forEach(n=>B.adj[n.id]=[]);
- B.edges.forEach(([a,b,acc=1,x])=>{const A=B.N[a],C=B.N[b],w=x??Math.hypot(A.x-C.x,A.y-C.y);
-  B.adj[a].push({to:b,w,acc});B.adj[b].push({to:a,w,acc});});
- $('#from').innerHTML='<option value="">Where are you?</option>'+B.places.map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join('');
- const types=[...new Set(B.places.map(p=>p.type))];
- $('#chips').innerHTML=types.map(t=>`<button class="chip" aria-pressed="false" data-t="${t}">${t[0].toUpperCase()+t.slice(1)}</button>`).join('');
- $('#tabs').innerHTML=B.floors.map(f=>`<button class="tab" role="tab" data-f="${f.id}">${esc(f.name)}</button>`).join('');
+ document.title=C.name||'Campus Navigator';
+ C.buildings.forEach((b,i)=>{b.id=b.id||'b'+i;b.N={};b.nodes.forEach(n=>b.N[n.id]=n);b.adj={};b.nodes.forEach(n=>b.adj[n.id]=[]);
+  b.edges.forEach(([x,y,acc=1,w])=>{const A=b.N[x],D=b.N[y];w=w??Math.hypot(A.x-D.x,A.y-D.y);b.adj[x].push({to:y,w,acc});b.adj[y].push({to:x,w,acc})});
+  b.places.forEach(p=>{p.b=b;PL[p.id]=p;ALL.push(p)})});
+ B=C.buildings[0];floor=B.floors[0].id;
+ $('#from').innerHTML='<option value="">Where are you?</option>'+C.buildings.map(b=>{const o=b.places.map(p=>`<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('');return C.buildings.length>1?`<optgroup label="${esc(b.name)}">${o}</optgroup>`:o}).join('');
+ $('#chips').innerHTML=[...new Set(ALL.map(p=>p.type))].map(t=>`<button class="chip" aria-pressed="false" data-t="${esc(t)}">${esc(t[0].toUpperCase()+t.slice(1))}</button>`).join('');
  $('#from').onchange=e=>{location.hash=e.target.value?'#/p/'+e.target.value:'#'};
  $('#q').oninput=search;$('#acc').onchange=go;
- $('#chips').onclick=e=>{const t=e.target.dataset.t;if(!t)return;type=type===t?null:t;
-  document.querySelectorAll('.chip').forEach(c=>c.setAttribute('aria-pressed',c.dataset.t===type));search()};
- $('#tabs').onclick=e=>{if(e.target.dataset.f){floor=+e.target.dataset.f;draw()}};
- $('#res').onclick=e=>{const b=e.target.closest('.res');if(b){to=b.dataset.id;$('#res').innerHTML='';$('#q').value=B.P[to].name;go()}};
- addEventListener('hashchange',hash);hash();
+ $('#chips').onclick=e=>{const t=e.target.dataset.t;if(!t)return;type=type===t?null:t;document.querySelectorAll('.chip').forEach(c=>c.setAttribute('aria-pressed',c.dataset.t===type));search()};
+ $('#fl').onclick=e=>{if(e.target.dataset.f){floor=+e.target.dataset.f;view()}};
+ $('#fl').onchange=e=>{if(e.target.id==='bsel'){B=C.buildings[+e.target.value];floor=B.floors[0].id;view()}};
+ $('#res').onclick=e=>{const b=e.target.closest('.res');if(b)pick(b.dataset.id)};
+ document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a;
+  if(a==='zin')zoom(1/1.4);else if(a==='zout')zoom(1.4);else if(a==='fit')view();
+  else if(a==='clear'){to=null;$('#q').value='';sync();go()}
+  else if(a==='swap'){[from,to]=[to,from];$('#from').value=from||'';sync();go()}
+  else if(a==='share'){const u=location.href.split('#')[0]+'#/p/'+from+'/to/'+to;if(navigator.share)navigator.share({title:document.title,url:u}).catch(()=>{});else if(navigator.clipboard)navigator.clipboard.writeText(u).then(()=>{b.textContent='Link copied'})}
+  else if(a==='edit'){editing=!editing;panel()}else if(a==='leg'){leg=+b.dataset.i;go()}else if(a==='scan')scan();else if(a==='stopcam')stopCam();
+  else if(a==='here'){from=to;to=null;$('#q').value='';$('#from').value=from;sync();go()}});
+ addEventListener('hashchange',()=>hash());hash(1);
 }
-function hash(){const m=location.hash.match(/^#\/p\/([\w-]+)/);
- from=m&&B.P[m[1]]?m[1]:null;$('#from').value=from||'';
- $('#here').innerHTML=from?`You are at <b>${esc(B.P[from].name)}</b>`:'Scan a QR code or choose your location';
- if(from)floor=B.N[B.P[from].node].floor;go();}
+function hash(first){const m=location.hash.match(/^#\/p\/([\w-]+)(?:\/to\/([\w-]+))?/);
+ from=m&&PL[m[1]]?m[1]:null;bad=m&&!PL[m[1]]?m[1]:null;
+ if(!from&&!m&&first)try{const r=localStorage.getItem('nav-from');if(PL[r])from=r}catch(e){}
+ if(m&&m[2]&&PL[m[2]]){to=m[2];$('#q').value=PL[to].name}
+ if(from)try{localStorage.setItem('nav-from',from)}catch(e){}
+ $('#from').value=from||'';if(from)floor=pf(PL[from]);go()}
+function sync(){if(from)try{localStorage.setItem('nav-from',from)}catch(e){}history.replaceState(null,'',from?'#/p/'+from+(to?'/to/'+to:''):'#')}
+function pick(id){to=id;$('#q').value=PL[id].name;$('#res').innerHTML='';sync();go()}
 
-function path(a,b,acc){const d={},pv={},q=new Set(Object.keys(B.N));Object.keys(B.N).forEach(k=>d[k]=Infinity);d[a]=0;
- while(q.size){let u=null;for(const k of q)if(u===null||d[k]<d[u])u=k;if(d[u]===Infinity)return null;q.delete(u);if(u===b)break;
-  for(const e of B.adj[u]){if(acc&&!e.acc)continue;const t=d[u]+e.w;if(t<d[e.to]){d[e.to]=t;pv[e.to]=u}}}
- const p=[b];while(p[0]!==a){if(!pv[p[0]])return null;p.unshift(pv[p[0]])}return{p,len:d[b]}}
+/* ---- in-app QR scan (Chrome/Android; the button hides where BarcodeDetector is missing) ---- */
+let stopCam=()=>{};if('BarcodeDetector'in window)$('#scan').hidden=false;
+async function scan(){let st;try{st=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}})}catch(e){alert('Camera not available. You can still pick your location from the list.');return}
+ const v=$('#vid'),cam=$('#cam'),det=new BarcodeDetector({formats:['qr_code']});v.srcObject=st;await v.play();cam.hidden=false;
+ stopCam=()=>{st.getTracks().forEach(t=>t.stop());cam.hidden=true};
+ const tick=async()=>{if(cam.hidden)return;try{const r=await det.detect(v),m=r[0]&&r[0].rawValue.match(/#\/p\/[\w-]+(?:\/to\/[\w-]+)?/);if(m){stopCam();location.hash=m[0];return}}catch(e){}requestAnimationFrame(tick)};tick()}
 
-function search(){const q=$('#q').value.trim().toLowerCase();let items=[];
+/* ---- routing (binary-heap Dijkstra) ---- */
+function path(a,b,acc,G=B){const d={[a]:0},pv={},h=[[0,a]];
+ const up=i=>{while(i){const p=i-1>>1;if(h[p][0]<=h[i][0])break;[h[p],h[i]]=[h[i],h[p]];i=p}},
+  pop=()=>{const t=h[0],l=h.pop();if(h.length){h[0]=l;let i=0;for(;;){let c=2*i+1;if(c>=h.length)break;if(c+1<h.length&&h[c+1][0]<h[c][0])c++;if(h[c][0]>=h[i][0])break;[h[i],h[c]]=[h[c],h[i]];i=c}}return t};
+ while(h.length){const[du,u]=pop();if(du>d[u])continue;if(u===b)break;
+  for(const e of G.adj[u]){if(acc&&!e.acc)continue;const t=du+e.w;if(d[e.to]===undefined||t<d[e.to]){d[e.to]=t;pv[e.to]=u;h.push([t,e.to]);up(h.length-1)}}}
+ if(d[b]===undefined)return null;const p=[b];while(p[0]!==a)p.unshift(pv[p[0]]);return{p,len:d[b]}}
+
+/* ---- search (typo tolerant) ---- */
+const lev=(a,b)=>{if(Math.abs(a.length-b.length)>1)return 9;const m=[...Array(b.length+1).keys()];for(let i=1;i<=a.length;i++){let p=m[0];m[0]=i;for(let j=1;j<=b.length;j++){const t=m[j];m[j]=Math.min(m[j]+1,m[j-1]+1,p+(a[i-1]===b[j-1]?0:1));p=t}}return m[b.length]};
+const sc=(h,q)=>{h=h.toLowerCase();const ws=h.split(/\W+/);let s=0;for(const t of q.split(/\s+/)){if(h.includes(t))s+=1+(ws.some(w=>w.startsWith(t))?.5:0);else if(t.length>3&&ws.some(w=>lev(w,t)<(t.length>5?3:2)))s+=.6;else return 0}return s};
+const hl=(t,q)=>{const k=q.split(/\s+/)[0],i=k?t.toLowerCase().indexOf(k):-1;return i<0?esc(t):esc(t.slice(0,i))+'<mark>'+esc(t.slice(i,i+k.length))+'</mark>'+esc(t.slice(i+k.length))};
+function search(){const q=$('#q').value.trim().toLowerCase(),it=[];
  if(q||type){
-  B.places.forEach(p=>{if(type&&p.type!==type)return;
-   const hay=[p.name,p.id,p.type,...(p.aliases||[])].join(' ').toLowerCase();if(!q||hay.includes(q))items.push({id:p.id,t:p.name,s:p.type})});
-  if(!type)(B.people||[]).forEach(x=>{if((x.name+' '+x.dept+' '+x.role).toLowerCase().includes(q))items.push({id:x.place,t:x.name,s:B.P[x.place].name})});
-  if(from)items.forEach(i=>{const r=path(B.P[from].node,B.P[i.id].node,$('#acc').checked);i.d=r?r.len:1e9;i.s+=r?` · ${Math.round(r.len/B.scale)} m`:''});
-  items.sort((a,b)=>(a.d||0)-(b.d||0));}
- $('#res').innerHTML=items.slice(0,8).map(i=>`<button class="res" data-id="${i.id}"><span>${esc(i.t)}</span><small>${esc(i.s)}</small></button>`).join('')}
+  ALL.forEach(p=>{if(type&&p.type!==type)return;const s=q?sc([p.name,p.id,p.type,...(p.aliases||[])].join(' '),q):1;if(s)it.push({id:p.id,t:p.name,s:p.type+(C.buildings.length>1?' · '+p.b.name:''),k:s})});
+  if(!type)C.buildings.flatMap(b=>b.people||[]).forEach(x=>{const s=sc(x.name+' '+x.dept+' '+x.role,q);if(s&&PL[x.place])it.push({id:x.place,t:x.name,s:PL[x.place].name,k:s})});
+  if(from)it.forEach(i=>{const a=PL[from],z=PL[i.id],r=a.b===z.b?path(a.node,z.node,$('#acc').checked,a.b):null;i.d=r?r.len:1e9;if(r)i.s+=` · ${Math.round(r.len/a.b.scale)} m`});
+  it.sort((a,b)=>b.k-a.k||(a.d||0)-(b.d||0))}
+ $('#res').innerHTML=it.slice(0,8).map(i=>`<button class="res" data-id="${esc(i.id)}"><span>${hl(i.t,q)}</span><small>${esc(i.s)}</small></button>`).join('')||(q?'<p class="mut">Nothing found. Try another spelling.</p>':'')}
 
-function go(){R=null;if(from&&to){R=path(B.P[from].node,B.P[to].node,$('#acc').checked);
-  if(R&&B.N[R.p[0]].floor!==floor)floor=B.N[R.p[0]].floor}
- draw();steps()}
-
-function draw(){const F=B.floors.find(f=>f.id===floor);
+/* ---- map ---- */
+function go(){const k=from+'>'+to;if(k!==gk){gk=k;leg=0;editing=false}
+ const f=PL[from],t=PL[to],ent=b=>(b.nodes.find(n=>n.kind==='entrance')||b.nodes[0]).id;
+ L=f&&t?(f.b===t.b?[{b:f.b,a:f.node,z:t.node,f,t}]:[{b:f.b,a:f.node,z:ent(f.b),f},...(C.site?[{out:1,fb:f.b,tb:t.b}]:[]),{b:t.b,a:ent(t.b),z:t.node,t}]):null;
+ R=null;const c=L&&L[leg];
+ if(c&&c.out){B=c.fb;view();panel();return}
+ if(c){B=c.b;R=path(c.a,c.z,$('#acc').checked,B);if(R)floor=B.N[R.p[0]].floor}
+ else if(f||t){B=(f||t).b;floor=pf(f||t)}
+ view();panel()}
+function view(){const oc=L&&L[leg];if(oc&&oc.out){const A=spos(oc.fb),Z=spos(oc.tb),x0=Math.min(A[0],Z[0])-90,y0=Math.min(A[1],Z[1])-90;vb={x:x0,y:y0,w:Math.max(A[0]+A[2],Z[0]+Z[2])+90-x0,h:Math.max(A[1]+A[3],Z[1]+Z[3])+90-y0};applyVB();return draw()}const pts=[];
+ if(R)R.p.forEach(i=>{if(B.N[i].floor===floor)pts.push(B.N[i])});
+ [from,to].forEach(id=>{const p=id&&PL[id];if(p&&p.b===B&&pf(p)===floor&&p.rect){pts.push({x:p.rect[0],y:p.rect[1]},{x:p.rect[0]+p.rect[2],y:p.rect[1]+p.rect[3]})}});
+ const F=B.floors.find(f=>f.id===floor);
+ if(pts.length>1){const xs=pts.map(p=>p.x),ys=pts.map(p=>p.y),x0=Math.min(...xs)-110,y0=Math.min(...ys)-110,w=Math.max(Math.max(...xs)-x0+110,360),h=Math.max(Math.max(...ys)-y0+110,220);vb={x:x0,y:y0,w,h}}
+ else vb={x:-20,y:-20,w:F.w+40,h:F.h+40};
+ applyVB();draw()}
+const applyVB=()=>cv.setAttribute('viewBox',`${vb.x} ${vb.y} ${vb.w} ${vb.h}`);
+function zoomAt(cx,cy,k){const mx=Math.max(...B.floors.map(f=>f.w),C.site?C.site.w:0)*2;k=Math.min(Math.max(k,60/vb.w),mx/vb.w);const p=new DOMPoint(cx,cy).matrixTransform(cv.getScreenCTM().inverse());vb={x:p.x-(p.x-vb.x)*k,y:p.y-(p.y-vb.y)*k,w:vb.w*k,h:vb.h*k};applyVB()}
+function zoom(k){const r=cv.getBoundingClientRect();zoomAt(r.left+r.width/2,r.top+r.height/2,k)}
+const near=(n,r)=>[Math.max(r[0],Math.min(n.x,r[0]+r[2])),Math.max(r[1],Math.min(n.y,r[1]+r[3]))];
+function draw(){const F=B.floors.find(f=>f.id===floor),mb=C.buildings.length>1;
+ $('#fl').innerHTML=(mb?`<select id="bsel" class="tab" aria-label="Building">${C.buildings.map((b,i)=>`<option value="${i}"${b===B?' selected':''}>${esc(b.name)}</option>`).join('')}</select>`:'')+B.floors.map(f=>`<button class="tab" role="tab" data-f="${f.id}">${esc(f.name)}</button>`).join('');
+ $('#title').textContent=mb?`${C.name||''} · ${B.name}`:B.name;
+ const oc=L&&L[leg];if(oc&&oc.out)return drawSite(oc);
  document.querySelectorAll('.tab').forEach(t=>t.setAttribute('aria-selected',+t.dataset.f===floor));
- let s=`<svg viewBox="0 0 ${F.w} ${F.h}" role="img" aria-label="${esc(F.name)} map">`;
- if(F.image)s+=`<image href="${F.image}" width="${F.w}" height="${F.h}"/>`;
+ let s='';
+ if(F.image)s+=`<image href="${esc(F.image)}" width="${F.w}" height="${F.h}"/>`;
  else B.edges.forEach(([a,b])=>{const A=B.N[a],C=B.N[b];if(A.floor===floor&&C.floor===floor)s+=`<line class="cor" x1="${A.x}" y1="${A.y}" x2="${C.x}" y2="${C.y}"/>`});
- B.places.forEach(p=>{if(B.N[p.node].floor!==floor||!p.rect)return;const[x,y,w,h]=p.rect;
-  s+=`<rect class="room${p.id===to?' sel':''}" data-id="${p.id}" x="${x}" y="${y}" width="${w}" height="${h}" rx="6"/><text x="${x+w/2}" y="${y+h/2+5}">${esc(p.name)}</text>`});
- if(R){const pts=R.p.filter(i=>B.N[i].floor===floor).map(i=>B.N[i]);
-  if(pts.length>1)s+=`<polyline class="path" points="${pts.map(n=>n.x+','+n.y).join(' ')}"/>`}
- [[from,'you'],[to,'dst']].forEach(([id,c])=>{if(id){const n=B.N[B.P[id].node];if(n.floor===floor)s+=`<circle class="${c}" cx="${n.x}" cy="${n.y}" r="14"/>`}});
- $('#map').innerHTML=s+'</svg>';
- $('#map').onclick=e=>{const id=e.target.dataset&&e.target.dataset.id;if(id){to=id;$('#q').value=B.P[id].name;go()}}}
+ B.places.forEach(p=>{const n=B.N[p.node];if(n.floor!==floor)return;const c=p.id===to?' sel':p.id===from?' me':'';
+  if(p.rect){const[x,y,w,h]=p.rect,fs=Math.max(9,Math.min(18,w/(p.name.length*.6)));
+   s+=`<g><rect class="room${c}" data-id="${esc(p.id)}" tabindex="0" role="button" aria-label="${esc(p.name)}" x="${x}" y="${y}" width="${w}" height="${h}" rx="6"><title>${esc(p.name)}</title></rect><text x="${x+w/2}" y="${y+h/2+fs/3}" font-size="${fs}">${esc(p.name)}</text></g>`}
+  else s+=`<g><circle class="pin${c}" data-id="${esc(p.id)}" tabindex="0" role="button" aria-label="${esc(p.name)}" cx="${n.x}" cy="${n.y}" r="15"/><text x="${n.x}" y="${n.y+5}" font-size="14">${esc(p.name[0])}</text><text x="${n.x}" y="${n.y+34}" font-size="13">${esc(p.name)}</text></g>`});
+ if(R){const runs=[];let cur=[];R.p.forEach(i=>{const n=B.N[i];if(n.floor===floor)cur.push(n);else{if(cur.length)runs.push(cur);cur=[]}});if(cur.length)runs.push(cur);
+  runs.forEach(r=>{if(r.length>1)s+=`<path class="path" pathLength="1" d="M${r.map(n=>n.x+' '+n.y).join(' L')}"/>`})}
+ const lc=L&&L[leg],mk=[[lc?lc.a:(PL[from]&&PL[from].b===B?PL[from].node:null),'you',lc?lc.f:PL[from]],[lc?lc.z:(PL[to]&&PL[to].b===B?PL[to].node:null),'dst',lc?lc.t:PL[to]]];
+ mk.forEach(([id,k,p])=>{const n=id&&B.N[id];if(!n||n.floor!==floor)return;
+  if(R&&p&&p.rect){const q=near(n,p.rect);s+=`<line class="door" x1="${n.x}" y1="${n.y}" x2="${q[0]}" y2="${q[1]}"/>`}
+  s+=`<circle class="${k}" cx="${n.x}" cy="${n.y}" r="14"/>`});
+ cv.innerHTML=s}
 
-function steps(){const o=$('#out');
- if(!from||!to){o.innerHTML=`<p class="empty">${from?'Search for where you want to go, or tap a room on the map.':'Scan a door QR or pick where you are, then search where to go.'}</p>`;return}
- if(!R){o.innerHTML='<p class="empty">No route found. Try turning off “Avoid stairs”.</p>';return}
- const L=[`<li>Start at <b>${esc(B.P[from].name)}</b></li>`];let prev=B.N[R.p[0]];
- R.p.forEach(id=>{const n=B.N[id];if(n.floor!==prev.floor){const f=B.floors.find(f=>f.id===n.floor).name;
-   L.push(`<li class="sw">Take the ${prev.kind==='lift'?'lift':'stairs'} to <b>${esc(f)}</b></li>`)}prev=n});
- L.push(`<li>Arrive at <b>${esc(B.P[to].name)}</b></li>`);
- o.innerHTML=`<div class="sum">About ${Math.max(1,Math.round(R.len/B.scale))} m · ${Math.max(1,Math.round(R.len/B.scale/1.2/60))} min walk</div><ol id="steps">${L.join('')}</ol>`}
+/* pan, pinch, wheel, tap */
+const ptr=new Map();let tap=null,moved=false,pd=0;
+const pdist=()=>{const[a,b]=[...ptr.values()];return Math.hypot(a.x-b.x,a.y-b.y)};
+cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);ptr.set(e.pointerId,{x:e.clientX,y:e.clientY});moved=false;tap=ptr.size===1?e.target.closest('[data-id]'):null;if(ptr.size===2)pd=pdist()};
+cv.onpointermove=e=>{const p=ptr.get(e.pointerId);if(!p)return;
+ if(ptr.size===1){const dx=e.clientX-p.x,dy=e.clientY-p.y;if(!moved&&Math.hypot(dx,dy)<6)return;moved=true;const k=cv.getScreenCTM().a;vb.x-=dx/k;vb.y-=dy/k;p.x=e.clientX;p.y=e.clientY;applyVB()}
+ else if(ptr.size===2){p.x=e.clientX;p.y=e.clientY;const d=pdist(),[a,b]=[...ptr.values()];zoomAt((a.x+b.x)/2,(a.y+b.y)/2,pd/d);pd=d;moved=true}};
+cv.onpointerup=cv.onpointercancel=e=>{ptr.delete(e.pointerId);if(!moved&&tap&&!ptr.size)pick(tap.dataset.id);if(!ptr.size)tap=null};
+cv.onkeydown=e=>{if((e.key==='Enter'||e.key===' ')&&e.target.dataset&&e.target.dataset.id){e.preventDefault();pick(e.target.dataset.id)}};
+cv.onwheel=e=>{e.preventDefault();zoomAt(e.clientX,e.clientY,e.deltaY>0?1.15:1/1.15)};
+
+/* ---- directions panel ---- */
+const lm=(id,skip)=>{const p=B.places.find(p=>p.node===id&&!skip.includes(p.id)&&p.type!=='stairs'&&p.type!=='lift');return p&&p.name};
+function steps(c){const p=R.p.map(i=>B.N[i]),out=[`<li>${c.f?'Start at <b>'+esc(c.f.name)+'</b>':'Enter at the <b>entrance</b>'}</li>`],skip=[from,to];let acc=0,d=null;
+ const m=()=>{const v=Math.max(1,Math.round(acc/B.scale));acc=0;return v};
+ for(let i=0;i<p.length-1;i++){const a=p[i],b=p[i+1];
+  if(a.floor!==b.floor){const k=a.kind==='lift'?'lift':'stairs';if(acc>0)out.push(`<li>Walk ${m()} m to the ${k}</li>`);
+   out.push(`<li class="sw">Take the ${k} to <b>${esc(fname(b.floor))}</b></li>`);d=null;continue}
+  const v=[b.x-a.x,b.y-a.y];
+  if(d){const ang=Math.atan2(d[0]*v[1]-d[1]*v[0],d[0]*v[0]+d[1]*v[1])*180/Math.PI;
+   if(Math.abs(ang)>35){const l=lm(a.id,skip);out.push(`<li>Walk ${m()} m${l?' past '+esc(l):''}, then turn <b>${ang>0?'right':'left'}</b></li>`)}}
+  acc+=Math.hypot(...v);d=v}
+ const T=c.t,last=p[p.length-1];let end=T?`<b>${esc(T.name)}</b>`:'';
+ if(T&&T.rect&&d){const c=[T.rect[0]+T.rect[2]/2-last.x,T.rect[1]+T.rect[3]/2-last.y];end+=` is on your <b>${d[0]*c[1]-d[1]*c[0]>0?'right':'left'}</b>`}else end=T?'Arrive at '+end:'Leave through the <b>exit</b>';
+ const pre=acc>0?`Walk ${m()} m, then `:'';out.push(`<li>${pre}${pre?end.replace(/^[A-Z]/,c=>c.toLowerCase()):end.replace(/^[a-z]/,c=>c.toUpperCase())}</li>`);return out.join('')}
+function panel(){const o=$('#out');$('#plan').hidden=!!(from&&to&&!editing);
+ if(!to){o.innerHTML=`<p class="mut">${bad&&!from?'That QR code isn’t recognised, so pick where you are from the list.':from?'Search for where you want to go, or tap a room on the map.':'Scan a door QR or pick where you are, then search where to go.'}</p>`;return}
+ const T=PL[to],ppl=(T.b.people||[]).filter(x=>x.place===to);
+ let h=`<div class="card"><div><b>${esc(T.name)}</b><small>${esc(T.type)}${C.buildings.length>1?' · '+esc(T.b.name):''} · ${esc(fname(pf(T),T.b))}${from?'<br>From <b>'+esc(PL[from].name)+'</b>':''}</small></div><button class="btn" style="margin:0" data-a="clear" aria-label="Clear destination">✕</button></div>`
+  +(ppl.length?`<ul class="ppl">${ppl.map(x=>`<li><b>${esc(x.name)}</b> ${esc([x.role,x.dept].filter(Boolean).join(', '))}</li>`).join('')}</ul>`:'')
+  +`${from?'<button class="btn p" data-a="edit">Change</button><button class="btn" data-a="swap">Swap</button><button class="btn" data-a="share">Share</button>':''}<button class="btn" data-a="here">I'm here</button>`;
+ if(!from)h+='<p class="mut">Choose where you are above to get directions.</p>';
+ else if(L&&L[leg]&&L[leg].out)h+=outUI();
+ else if(!R)h+='<p class="mut">No route found. Try turning off “Avoid stairs”.</p>';
+ else{const mt=R.len/B.scale;h+=(L&&L.length>1?legUI():'')+`<div class="sum">About ${Math.max(1,Math.round(mt))} m · ${Math.max(1,Math.round(mt/1.2/60))} min walk</div><ol id="steps">${steps(L[leg])}</ol>`}
+ o.innerHTML=h}
+const legUI=()=>`<div class="chips" style="margin-top:10px">${L.map((l,i)=>`<button class="chip" aria-pressed="${i===leg}" data-a="leg" data-i="${i}">${i+1}. ${esc(l.out?'Outside':l.b.name)}</button>`).join('')}</div><p class="mut">These rooms are in different buildings. Work through the legs in order.</p>`;
+const spos=b=>(C.site.pos&&C.site.pos[b.id])||[60+C.buildings.indexOf(b)*320,120,260,200];
+const sgap=(a,b)=>{const[x,y,w,h]=spos(a),[X,Y,W,H]=spos(b);return Math.hypot(Math.max(X-(x+w),x-(X+W),0),Math.max(Y-(y+h),y-(Y+H),0))/(C.site.scale||5)};
+function drawSite(c){const S=C.site,A=spos(c.fb),Z=spos(c.tb),ctr=r=>({x:r[0]+r[2]/2,y:r[1]+r[3]/2}),a=near(ctr(Z),A),z=near(ctr(A),Z);$('#fl').innerHTML='';$('#title').textContent=C.name||'Campus';
+ let s=S.image?`<image href="${esc(S.image)}" width="${S.w}" height="${S.h}"/>`:`<rect width="${S.w}" height="${S.h}" fill="var(--map)"/>`;
+ C.buildings.forEach(b=>{const r=spos(b),k=b===c.fb?' me':b===c.tb?' sel':'';s+=`<g><rect class="room${k}" x="${r[0]}" y="${r[1]}" width="${r[2]}" height="${r[3]}" rx="8"/><text x="${r[0]+r[2]/2}" y="${r[1]+r[3]/2+6}" font-size="28">${esc(b.name)}</text></g>`});
+ s+=`<path class="path" pathLength="1" d="M${a[0]} ${a[1]} L${z[0]} ${z[1]}"/><circle class="you" cx="${a[0]}" cy="${a[1]}" r="12"/><circle class="dst" cx="${z[0]}" cy="${z[1]}" r="12"/>`;cv.innerHTML=s}
+const outUI=()=>{const c=L[leg],m=Math.max(1,Math.round(sgap(c.fb,c.tb)));return legUI()+`<div class="sum">About ${m} m outside · ${Math.max(1,Math.round(m/1.2/60))} min walk</div><ol id="steps"><li>Leave <b>${esc(c.fb.name)}</b> through the exit</li><li>Walk to <b>${esc(c.tb.name)}</b> (about ${m} m)</li></ol>`};
 </script></body></html>

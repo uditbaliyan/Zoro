@@ -1,10 +1,15 @@
-# navgen: QR indoor navigation, static site
+# Zoro
 
-1. Edit `data/building.json` (floors, nodes, edges, places, people). Put floor plans in `data/floors/` and set `"image": "floors/f1.svg"`.
-2. `pip install segno`
-3. `python build.py --base https://YOU.github.io/REPO/`  -> `dist/`
-4. Preview: `cd dist && python -m http.server 8000`
-5. Print `dist/qr-sheet.html`, stick codes on doors, upload `dist/` to GitHub Pages / Netlify / Cloudflare Pages.
+QR-code indoor navigation for a building or campus. You draw the map once, print one QR code per room, and visitors scan a code to search, find a room or get a route. It builds to a static site that works offline.
 
-QR codes encode only the place ID (`/#/p/ADM`), so renaming rooms or moving faculty never needs a reprint.
-The service worker caches everything after the first visit, so it keeps working on a weak college network.
+Everything lives in [`navgen/`](navgen/):
+
+| Path | What it is |
+|---|---|
+| `navgen/editor.html` | Map editor. Draw rooms and corridors, add info, test search and routes, export `building.json`. |
+| `navgen/data/building.json` | The map data (floors, nodes, edges, places, people). |
+| `navgen/build.py` | Validates the data and builds the site and QR codes into `navgen/dist/`. |
+| `navgen/viewer/` | The visitor-facing app that gets deployed (installable, works offline). |
+| `navgen/tests/` | Build tests. `.github/workflows/pages.yml` runs them and deploys to GitHub Pages. |
+
+See [`navgen/README.md`](navgen/README.md) for the full workflow.
